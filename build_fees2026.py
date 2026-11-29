@@ -4,7 +4,7 @@ import json,requests,hashlib,zipfile,csv,io,re,shutil,datetime
 import duckdb
 from build import q,sha,dump,RESERVE
 ROOT=Path(__file__).resolve().parent;root=ROOT/'fees2026';root.mkdir(exist_ok=True);archives=root/'archives';archives.mkdir(exist_ok=True)
-inventory=json.loads((ROOT.parent/'cms-registry/evidence/2026-11-29/cms-all-fee-links.json').read_text())
+inventory=json.loads(((ROOT/'cms-all-fee-links.json' if (ROOT/'cms-all-fee-links.json').exists() else ROOT.parent/'cms-registry/evidence/2026-11-29/cms-all-fee-links.json')).read_text())
 c=duckdb.connect(str(root/'fees.duckdb'),config={'threads':'1','memory_limit':'256MiB','max_temp_directory_size':'256MiB','temp_directory':str(root/'spill')})
 c.execute('create table if not exists _metadata(table_name varchar primary key,row_count bigint,description varchar,source_url varchar,built_at timestamp)')
 c.execute('create table if not exists _columns(table_name varchar,column_name varchar,data_type varchar,description varchar)')
@@ -14,7 +14,7 @@ for edition in [e for e in inventory if e['title'].startswith('DME26-')]:
  for dl in edition['downloads']:
   url=dl['url']
   if url in seen:continue
-  seen.add(url);tag=hashlib.sha256(url.encode()).hexdigest()[:12];p=ROOT/'fees/archives'/(tag+'.zip');receipt=archives/(tag+'.json')
+  seen.add(url);tag=hashlib.sha256(url.encode()).hexdigest()[:12];cached=ROOT/'fees/archives'/(tag+'.zip');p=cached if cached.exists() else archives/(tag+'.zip');receipt=archives/(tag+'.json')
   if receipt.exists():results.append(json.loads(receipt.read_text()));continue
   record=dict(edition=edition['title'],landing_page=edition['url'],url=url,tables=[],excluded_members=[],status='pending',free_before=shutil.disk_usage(root).free)
   try:
